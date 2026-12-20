@@ -40,7 +40,7 @@ Visit `/manage` and sign in with GitHub. Allowlisted users and members of allowl
 
 - `POST /upload-site-preview` — multipart form with `repo`, `app_secret`, `pr_number`, and `site` (a `.tar.gz` of the built site). Replaces any existing preview for that PR.
 - `GET /manage` — self-service UI (see above).
-- `GET /previews/<owner>/<repo>/<pr_number>/...` — serves the preview.
+- `GET /previews/<owner>/<repo>/<pr_number>/...` — serves the preview, sandboxed with a `Content-Security-Policy: sandbox` header (no `allow-same-origin`), because previews are untrusted and share an origin with `/manage`. Previews therefore can't use cookies or localStorage.
 - Root-relative asset requests whose `Referer` is a preview are redirected into that preview.
 
 ## Maintenance
