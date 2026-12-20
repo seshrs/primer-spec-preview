@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Primer Spec Preview</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <style>
     body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
     table { border-collapse: collapse; width: 100%; }
@@ -19,7 +20,7 @@
 </head>
 <body>
   <header>
-    <h1><a href="/manage" style="color:inherit;text-decoration:none">Primer Spec Preview</a></h1>
+    <h1><a href="/" style="color:inherit;text-decoration:none"><img src="/logo.svg" alt="" width="36" height="36" style="vertical-align:-8px"> Primer Spec Preview</a></h1>
     <% if signed_in? %>
       <nav><a href="/manage">Repos</a> · <a href="/manage/users">People</a></nav>
       <form method="post" action="/auth/logout" class="inline">

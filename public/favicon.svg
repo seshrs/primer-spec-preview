@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Primer Spec Preview">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f81f7"/>
+      <stop offset="1" stop-color="#1a4fb8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- browser window -->
+  <rect x="86" y="118" width="340" height="276" rx="28" fill="#fff"/>
+  <path d="M86 146a28 28 0 0 1 28-28h284a28 28 0 0 1 28 28v36H86z" fill="#dbe7fb"/>
+  <circle cx="122" cy="150" r="10" fill="#2f81f7"/>
+  <circle cx="154" cy="150" r="10" fill="#7fb0fa"/>
+  <circle cx="186" cy="150" r="10" fill="#b5d1fc"/>
+  <!-- page content -->
+  <rect x="122" y="214" width="150" height="20" rx="10" fill="#1a4fb8"/>
+  <rect x="122" y="252" width="268" height="14" rx="7" fill="#b5d1fc"/>
+  <rect x="122" y="280" width="220" height="14" rx="7" fill="#b5d1fc"/>
+  <rect x="122" y="308" width="244" height="14" rx="7" fill="#b5d1fc"/>
+  <!-- eye = "preview" -->
+  <circle cx="372" cy="340" r="62" fill="#1a4fb8" stroke="#fff" stroke-width="12"/>
+  <path d="M322 340c14-24 32-36 50-36s36 12 50 36c-14 24-32 36-50 36s-36-12-50-36z" fill="#fff"/>
+  <circle cx="372" cy="340" r="15" fill="#1a4fb8"/>
+</svg>

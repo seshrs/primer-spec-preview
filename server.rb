@@ -73,7 +73,7 @@ class PreviewServer < Sinatra::Base
   end
 
   get '/' do
-    redirect 'https://github.com/seshrs/primer-spec-preview'
+    erb :home
   end
 
   get '/robots.txt' do

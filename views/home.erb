@@ -1,0 +1,22 @@
+<p style="font-size:1.15rem">Live previews of static sites (such as Jekyll sites) for pull requests, so reviewers can see a change
+  before it is merged. Built for the <a href="https://github.com/eecs485staff/primer-spec">Primer Spec</a> and EECS course staff sites.</p>
+
+<h2>How it works</h2>
+<ol>
+  <li><strong>Register your repo.</strong> Sign in with GitHub and add your repository to get an upload secret.</li>
+  <li><strong>Build and upload in CI.</strong> Your GitHub Actions workflow builds the site and uploads it with
+    <a href="https://github.com/seshrs/upload-to-primer-spec-preview">upload-to-primer-spec-preview</a>.</li>
+  <li><strong>Review.</strong> The preview is served at
+    <code><%= h BASE_URL %>/previews/&lt;owner&gt;/&lt;repo&gt;/&lt;pr_number&gt;/</code>.</li>
+</ol>
+
+<p>
+  <% if signed_in? %>
+    <a class="button" href="/manage">Manage your repos</a>
+  <% else %>
+    <a class="button" href="/manage">Sign in with GitHub</a>
+  <% end %>
+</p>
+<p style="color:#59636e">Access is limited to members of
+  <%= ALLOWED_ORGS.map { |o| "<code>#{h o}</code>" }.join(', ') %> and invited users. Old previews are periodically deleted.
+  Source code: <a href="https://github.com/seshrs/primer-spec-preview">seshrs/primer-spec-preview</a>.</p>

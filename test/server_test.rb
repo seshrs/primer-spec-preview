@@ -54,6 +54,14 @@ class ServerTest < Minitest::Test
     end
   end
 
+  def test_home_page
+    get '/'
+    assert_equal 200, last_response.status
+    assert_includes last_response.body, 'Primer Spec Preview'
+    get '/logo.png'
+    assert_equal 200, last_response.status
+  end
+
   def test_anonymous_cannot_manage
     get '/manage'
     assert_includes last_response.body, 'Sign in with GitHub'
