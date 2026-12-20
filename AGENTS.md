@@ -4,7 +4,7 @@ Standalone Sinatra server that stores and serves static site previews. It is the
 
 ## Layout
 - `server.rb` — routes for uploads, preview serving and the `/manage` UI (`PreviewServer`). `config.ru` runs it.
-- `lib/repo_store.rb` — registered repos (JSON file, secrets stored as SHA-256). `lib/github_oauth.rb` — OAuth sign-in. `views/` — ERB templates.
+- `lib/repo_store.rb` — registered repos (JSON file, secrets stored as SHA-256). `lib/user_store.rb` — invited users and the invite tree (admin/user roles). `lib/github_oauth.rb` — OAuth sign-in. `views/` — ERB templates.
 - `test/` — minitest + rack-test; GitHub is faked.
 - `previews/` — uploaded sites, gitignored. Never commit its contents.
 - `cleanup_expired_site_previews.sh`, `build_primer_spec_nightly.sh` — server-side ops scripts (Linux/GNU userland).

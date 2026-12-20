@@ -14,6 +14,7 @@ require 'sinatra/base'
 require 'dotenv/load' # Manages environment variables
 require_relative 'lib/repo_store'
 require_relative 'lib/github_oauth'
+require_relative 'lib/user_store'
 
 class PreviewServer < Sinatra::Base
   ROOT_DIR = File.realpath(__dir__)
@@ -33,8 +34,9 @@ class PreviewServer < Sinatra::Base
   ALLOWED_ORGS = ENV.fetch('ALLOWED_ORGS', 'eecs280staff,eecs370staff,eecs485staff')
                     .split(',').map(&:strip).reject(&:empty?).freeze
 
-  # Individual GitHub users who may use the /manage UI regardless of org
-  # membership. They can register repos under their own account.
+  # Bootstrap admins: GitHub users who may always use the /manage UI and
+  # manage everyone's invites. Other individual users are invited from the UI
+  # (see UserStore) and can register repos under their own account.
   ALLOWED_USERS = ENV.fetch('ALLOWED_USERS', '')
                      .split(',').map(&:strip).reject(&:empty?).freeze
 
@@ -57,6 +59,7 @@ class PreviewServer < Sinatra::Base
     set :sessions, key: 'preview.session', httponly: true, same_site: :lax,
                    secure: ENV.fetch('COOKIE_SECURE', production? ? 'true' : 'false') == 'true',
                    expire_after: 12 * 60 * 60
+    set :user_store, UserStore.new(File.join(DATA_DIR, 'users.json'))
     set :repo_store, RepoStore.new(File.join(DATA_DIR, 'repos.json'))
     set :oauth, GitHubOAuth.new(client_id: ENV['GITHUB_OAUTH_CLIENT_ID'],
                                 client_secret: ENV['GITHUB_OAUTH_CLIENT_SECRET'])
@@ -218,14 +221,14 @@ class PreviewServer < Sinatra::Base
       logger.warn "OAuth failed: #{e.message}"
       halt 502, 'Could not sign in with GitHub. Please try again.'
     end
-    # Owners (orgs, or the user's own account) whose repos this user may manage
-    owners = orgs.dup
-    owners << login if ALLOWED_USERS.any? { |u| u.casecmp?(login) }
-    halt 403, erb(:forbidden, locals: { login: login }) if owners.empty?
-
     session.clear
     session[:login] = login
-    session[:owners] = owners
+    session[:orgs] = orgs
+    if current_owners.empty?
+      session.clear
+      halt 403, erb(:forbidden, locals: { login: login })
+    end
+
     session[:csrf] = SecureRandom.hex(32)
     redirect '/manage'
   end
@@ -306,17 +309,70 @@ class PreviewServer < Sinatra::Base
     redirect "/manage/repos/#{repo}"
   end
 
+  get '/manage/users' do
+    require_user!
+    erb :users, locals: { users: settings.user_store.list(session[:login], all: admin?),
+                          bootstrap_admins: admin? ? ALLOWED_USERS : [] }
+  end
+
+  post '/manage/users/invite' do
+    require_user!
+    login = params[:login].to_s.strip.delete_prefix('@')
+    role = params[:role] == 'admin' ? 'admin' : 'user'
+    halt 400, 'Enter a valid GitHub username.' unless login.match?(UserStore::LOGIN_FORMAT)
+    halt 403, 'Only admins can invite admins.' if role == 'admin' && !admin?
+    halt 409, "#{h login} already has access." if bootstrap_admin?(login) || settings.user_store.get(login)
+
+    settings.user_store.invite(login, role, session[:login])
+    redirect '/manage/users'
+  end
+
+  post '/manage/users/revoke' do
+    require_user!
+    login = params[:login].to_s
+    halt 400 unless login.match?(UserStore::LOGIN_FORMAT)
+    halt 403, 'Bootstrap admins can only be changed in the server config.' if bootstrap_admin?(login)
+    halt 404 unless settings.user_store.get(login)
+    unless admin? || settings.user_store.descendant?(login, session[:login])
+      halt 403, 'You can only revoke users you invited (directly or indirectly).'
+    end
+
+    settings.user_store.revoke(login)
+    redirect '/manage/users'
+  end
+
   helpers do
     def h(text)
       Rack::Utils.escape_html(text.to_s)
     end
 
+    # Evaluated on every request, so revoking a user takes effect immediately.
     def signed_in?
-      !session[:login].nil?
+      !session[:login].nil? && !current_owners.empty?
     end
 
+    # Owners (orgs, plus the user's own account if individually allowed) whose
+    # repos the signed-in user may manage.
     def current_owners
-      session[:owners] || []
+      return [] unless session[:login]
+
+      owners = (session[:orgs] || []).dup
+      owners << session[:login] if bootstrap_admin?(session[:login]) || settings.user_store.get(session[:login])
+      owners
+    end
+
+    def bootstrap_admin?(login)
+      ALLOWED_USERS.any? { |u| u.casecmp?(login) }
+    end
+
+    def current_role
+      return 'admin' if bootstrap_admin?(session[:login])
+
+      settings.user_store.get(session[:login])&.fetch('role') == 'admin' ? 'admin' : 'user'
+    end
+
+    def admin?
+      current_role == 'admin'
     end
 
     def csrf_token

@@ -21,6 +21,7 @@
   <header>
     <h1><a href="/manage" style="color:inherit;text-decoration:none">Primer Spec Preview</a></h1>
     <% if signed_in? %>
+      <nav><a href="/manage">Repos</a> · <a href="/manage/users">People</a></nav>
       <form method="post" action="/auth/logout" class="inline">
         <input type="hidden" name="csrf" value="<%= h csrf_token %>">
         <%= h session[:login] %> <button>Sign out</button>

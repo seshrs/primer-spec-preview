@@ -1,0 +1,35 @@
+<h2>People</h2>
+<p>Anyone with access can invite other GitHub users. Revoking someone also revokes everyone they invited.
+  Members of an allowed org (<%= h ALLOWED_ORGS.join(', ') %>) always have access to their org's repos.</p>
+<% unless bootstrap_admins.empty? %>
+  <p>Admins from server config: <%= bootstrap_admins.map { |u| "<code>#{h u}</code>" }.join(', ') %></p>
+<% end %>
+<% if users.empty? %>
+  <p>Nobody invited yet.</p>
+<% else %>
+  <table>
+    <tr><th>User</th><th>Role</th><th>Invited by</th><th></th></tr>
+    <% users.each do |u| %>
+      <tr>
+        <td><%= h u['login'] %></td><td><%= h u['role'] %></td><td><%= h u['invited_by'] %></td>
+        <td>
+          <form method="post" action="/manage/users/revoke" class="inline" onsubmit="return confirm('Revoke <%= h u['login'] %> and everyone they invited?')">
+            <input type="hidden" name="csrf" value="<%= h csrf_token %>"><input type="hidden" name="login" value="<%= h u['login'] %>">
+            <button>Revoke</button>
+          </form>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% end %>
+
+<h2>Invite someone</h2>
+<form method="post" action="/manage/users/invite">
+  <input type="hidden" name="csrf" value="<%= h csrf_token %>">
+  <input name="login" placeholder="GitHub username" required pattern="[A-Za-z0-9\-]{1,39}">
+  <% if admin? %>
+    <select name="role"><option value="user">user</option><option value="admin">admin</option></select>
+  <% end %>
+  <button>Invite</button>
+</form>
+<p>Invited users can register repos under their own GitHub account.</p>

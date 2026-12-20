@@ -32,7 +32,7 @@ class ServerTest < Minitest::Test
 
   def setup
     PreviewServer.set :oauth, FakeOAuth.new
-    FileUtils.rm_f(File.join(PreviewServer::DATA_DIR, 'repos.json'))
+    %w[repos.json users.json].each { |f| FileUtils.rm_f(File.join(PreviewServer::DATA_DIR, f)) }
     header 'Host', 'example.org'
   end
 
@@ -151,5 +151,81 @@ class ServerTest < Minitest::Test
     csrf = sign_in('bob', 'goodorg')
     post '/manage/repos', repo: 'goodorg/<script>', csrf: csrf
     assert_equal 400, last_response.status
+  end
+
+  def invite(csrf, login, role = nil)
+    post '/manage/users/invite', login: login, role: role, csrf: csrf
+  end
+
+  def test_invite_chain_and_cascading_revoke
+    admin_csrf = sign_in('alice') # bootstrap admin
+    invite(admin_csrf, 'carol')
+    assert_equal 302, last_response.status
+
+    # carol (a plain user) invites dave
+    clear_cookies
+    carol_csrf = sign_in('carol')
+    refute_nil carol_csrf
+    invite(carol_csrf, 'dave')
+    assert_equal 302, last_response.status
+    # but cannot create admins
+    invite(carol_csrf, 'erin', 'admin')
+    assert_equal 403, last_response.status
+    # and can register under her own account only
+    post '/manage/repos', repo: 'carol/site', csrf: carol_csrf
+    assert_equal 302, last_response.status
+    post '/manage/repos', repo: 'dave/site', csrf: carol_csrf
+    assert_equal 403, last_response.status
+
+    # dave works and cannot revoke his inviter
+    clear_cookies
+    dave_csrf = sign_in('dave')
+    refute_nil dave_csrf
+    post '/manage/users/revoke', login: 'carol', csrf: dave_csrf
+    assert_equal 403, last_response.status
+
+    # admin revokes carol, which also revokes dave
+    clear_cookies
+    admin_csrf = sign_in('alice')
+    post '/manage/users/revoke', login: 'carol', csrf: admin_csrf
+    assert_equal 302, last_response.status
+    assert_nil PreviewServer.user_store.get('carol')
+    assert_nil PreviewServer.user_store.get('dave')
+  end
+
+  def test_revoked_session_loses_access_immediately
+    admin_csrf = sign_in('alice')
+    invite(admin_csrf, 'carol')
+    clear_cookies
+    carol_csrf = sign_in('carol')
+    # carol's session is live; revoke her out-of-band
+    PreviewServer.user_store.revoke('carol')
+    post '/manage/repos', repo: 'carol/site', csrf: carol_csrf
+    assert_equal 401, last_response.status
+  end
+
+  def test_user_can_only_revoke_own_invitees
+    admin_csrf = sign_in('alice')
+    invite(admin_csrf, 'carol')
+    invite(admin_csrf, 'frank')
+    clear_cookies
+    carol_csrf = sign_in('carol')
+    post '/manage/users/revoke', login: 'frank', csrf: carol_csrf
+    assert_equal 403, last_response.status
+  end
+
+  def test_cannot_revoke_bootstrap_admin_or_reinvite
+    csrf = sign_in('alice')
+    post '/manage/users/revoke', login: 'alice', csrf: csrf
+    assert_equal 403, last_response.status
+    invite(csrf, 'alice')
+    assert_equal 409, last_response.status
+  end
+
+  def test_org_member_can_invite
+    csrf = sign_in('bob', 'goodorg')
+    invite(csrf, 'gina')
+    assert_equal 302, last_response.status
+    assert_equal 'bob', PreviewServer.user_store.get('gina')['invited_by']
   end
 end
