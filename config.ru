@@ -2,4 +2,4 @@
 
 require './server'
 
-run GHAapp
+run PreviewServer

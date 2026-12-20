@@ -9,7 +9,7 @@ echo "Building Primer Spec Nightly\n"
 
 set -Eueox
 
-PREVIEW_URL="https://preview.seshrs.ml/previews/eecs485staff/primer-spec-nightly/"
+PREVIEW_URL="https://preview.sesh.rs/previews/eecs485staff/primer-spec-nightly/"
 
 cd primer-spec-nightly
 git reset --hard
