@@ -1,6 +1,6 @@
 <h2>People</h2>
 <p>Anyone with access can invite other GitHub users. Revoking someone also revokes everyone they invited.
-  Members of an allowed org (<%= h ALLOWED_ORGS.join(', ') %>) always have access to their org's repos.</p>
+  Members of an allowed org (<%= h ALLOWED_ORGS.join(', ') %>) have access to their org's repos. Admins can manage repos in every allowed org.</p>
 <% unless bootstrap_admins.empty? %>
   <p>Admins from server config: <%= bootstrap_admins.map { |u| "<code>#{h u}</code>" }.join(', ') %></p>
 <% end %>

@@ -27,7 +27,7 @@ class RepoStore
     secret = SecureRandom.urlsafe_base64(32)
     @mutex.synchronize do
       data = read
-      raise AlreadyRegistered, repo if data.key?(repo)
+      raise AlreadyRegistered, repo if data.keys.any? { |r| r.casecmp?(repo) }
 
       data[repo] = {
         'secret_sha256' => self.class.digest(secret),

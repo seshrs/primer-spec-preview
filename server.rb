@@ -257,6 +257,9 @@ class PreviewServer < Sinatra::Base
     halt 400, 'Enter a repo as owner/name.' unless valid_repo_name?(repo)
     require_org_access!(repo)
 
+    # Repos configured via UPLOAD_APP_SECRETS count as registered too.
+    halt 409, "#{repo} is already registered." if UPLOAD_APP_SECRETS.keys.any? { |r| r.casecmp?(repo) }
+
     begin
       secret = settings.repo_store.register(repo, session[:login])
     rescue RepoStore::AlreadyRegistered
@@ -361,7 +364,10 @@ class PreviewServer < Sinatra::Base
 
       owners = (session[:orgs] || []).dup
       owners << session[:login] if bootstrap_admin?(session[:login]) || settings.user_store.get(session[:login])
-      owners
+      # Admins can manage repos in every allowlisted org, whether or not GitHub
+      # lets us read their membership of it.
+      owners.concat(ALLOWED_ORGS) if admin?
+      owners.uniq { |o| o.downcase }
     end
 
     def bootstrap_admin?(login)

@@ -113,6 +113,36 @@ class ServerTest < Minitest::Test
     refute_includes last_response.body, 'settings/connections/applications'
   end
 
+  def test_admin_can_register_repos_in_any_allowed_org_without_membership
+    csrf = sign_in('alice') # bootstrap admin, member of no orgs
+    post '/manage/repos', repo: 'goodorg/site', csrf: csrf
+    assert_equal 302, last_response.status
+    post '/manage/repos', repo: 'otherorg/site', csrf: csrf # not an allowed org
+    assert_equal 403, last_response.status
+    get '/manage'
+    assert_includes last_response.body, 'goodorg/site'
+    assert_includes last_response.body, 'goodorg/legacy' # admins see the org's repos
+  end
+
+  def test_non_admin_non_member_cannot_register_in_an_org
+    admin_csrf = sign_in('alice')
+    invite(admin_csrf, 'carol')
+    clear_cookies
+    csrf = sign_in('carol')
+    post '/manage/repos', repo: 'goodorg/site', csrf: csrf
+    assert_equal 403, last_response.status
+  end
+
+  def test_registering_an_existing_repo_says_already_registered
+    csrf = sign_in('bob', 'goodorg')
+    post '/manage/repos', repo: 'goodorg/legacy', csrf: csrf # configured via UPLOAD_APP_SECRETS
+    assert_equal 409, last_response.status
+    assert_includes last_response.body, 'already registered'
+    post '/manage/repos', repo: 'goodorg/site', csrf: csrf
+    post '/manage/repos', repo: 'GoodOrg/Site', csrf: csrf
+    assert_equal 409, last_response.status
+  end
+
   def test_posts_still_require_csrf_token
     sign_in('bob', 'goodorg')
     post '/manage/users/invite', login: 'gina'
@@ -189,9 +219,12 @@ class ServerTest < Minitest::Test
     assert_equal 403, last_response.status
   end
 
-  def test_allowlisted_user_manages_own_account_only
-    csrf = sign_in('alice')
-    post '/manage/repos', repo: 'alice/site', csrf: csrf
+  def test_invited_user_manages_own_account_only
+    admin_csrf = sign_in('alice')
+    invite(admin_csrf, 'dana')
+    clear_cookies
+    csrf = sign_in('dana')
+    post '/manage/repos', repo: 'dana/site', csrf: csrf
     assert_equal 302, last_response.status
     post '/manage/repos', repo: 'goodorg/site', csrf: csrf
     assert_equal 403, last_response.status
