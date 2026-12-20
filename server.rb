@@ -30,8 +30,10 @@ class PreviewServer < Sinatra::Base
     set :port, Integer(ENV.fetch('PORT', 3000))
     set :bind, '0.0.0.0'
     set :logging, true
-    # Behind a reverse proxy; the Host header is not ours to restrict.
-    set :host_authorization, { permitted_hosts: [] }
+    # Only answer requests for our own hostnames (Sinatra 4.1+ host check).
+    set :host_authorization, {
+      permitted_hosts: ENV.fetch('ALLOWED_HOSTS', 'sesh.rs,preview.sesh.rs').split(',').map(&:strip)
+    }
   end
 
   configure :development do

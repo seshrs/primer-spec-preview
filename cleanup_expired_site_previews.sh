@@ -39,6 +39,10 @@ for owner in */ ; do
     fi
     cd $repo
     for pr in */ ; do
+      # An empty directory leaves the glob unexpanded
+      if [ "$pr" = "*/" ]; then
+        continue
+      fi
       site_preview_expired="$(print_site_preview_expired $pr)"
       if [ $site_preview_expired = "true" ]; then
         echo "Deleting $owner$repo$pr"

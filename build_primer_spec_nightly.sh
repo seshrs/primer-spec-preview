@@ -13,6 +13,7 @@ PREVIEW_URL="https://preview.sesh.rs/previews/eecs485staff/primer-spec-nightly/"
 
 cd primer-spec-nightly
 git reset --hard
+chown -R "$USER" ./
 git checkout develop
 git pull
 bundle install

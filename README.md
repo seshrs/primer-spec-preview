@@ -15,6 +15,7 @@ Configuration (via environment variables or a `.env` file):
 | Variable | Description |
 | --- | --- |
 | `UPLOAD_APP_SECRETS` | JSON object mapping `owner/repo` to the secret that uploads for that repo must present. Repos not listed cannot upload. |
+| `ALLOWED_HOSTS` | Comma-separated hostnames the server answers to (default `sesh.rs,preview.sesh.rs`). Set to include `localhost` for local development. |
 | `PORT` | Port to listen on (default `3000`). |
 
 ```sh
@@ -33,7 +34,7 @@ bundle exec ruby server.rb   # or: bundle exec rackup
 
 ## Deployment notes
 
-- Run behind a reverse proxy (e.g. nginx or Caddy) that terminates TLS. Host header checking is disabled for this reason, so do not expose the Puma port directly.
+- Run behind a reverse proxy (e.g. nginx or Caddy) that terminates TLS. Requests are only accepted for `ALLOWED_HOSTS`.
 - Previews are stored on disk under `previews/<owner>/<repo>/<pr_number>/`, and this directory must be writable by the server user. Uploads are staged in a hidden `previews/.staging-*` directory and then moved into place.
 - The referrer-based asset redirect is hardcoded to `https://preview.sesh.rs` (or a relative referrer) in `server.rb`. Update it if the domain changes.
 - Schedule `cleanup_expired_site_previews.sh` with cron, run from the repo root. It needs GNU `stat` and `date`, so it works on Linux but not macOS.
