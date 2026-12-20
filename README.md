@@ -30,3 +30,11 @@ bundle exec ruby server.rb   # or: bundle exec rackup
 ## Maintenance
 
 `cleanup_expired_site_previews.sh` deletes previews untouched for 30+ days (intended for cron). `build_primer_spec_nightly.sh` builds the Primer Spec nightly preview.
+
+## Deployment notes
+
+- Run behind a reverse proxy (e.g. nginx or Caddy) that terminates TLS. Host header checking is disabled for this reason, so do not expose the Puma port directly.
+- Previews are stored on disk under `previews/<owner>/<repo>/<pr_number>/`, and this directory must be writable by the server user. Uploads are staged in a hidden `previews/.staging-*` directory and then moved into place.
+- The referrer-based asset redirect is hardcoded to `https://preview.sesh.rs` (or a relative referrer) in `server.rb`. Update it if the domain changes.
+- Schedule `cleanup_expired_site_previews.sh` with cron, run from the repo root. It needs GNU `stat` and `date`, so it works on Linux but not macOS.
+- There are no automated tests. After changes, run the server locally, then check an upload (`curl -F repo=… -F app_secret=… -F pr_number=… -F site=@site.tar.gz`) and the `/previews/...` URLs.
