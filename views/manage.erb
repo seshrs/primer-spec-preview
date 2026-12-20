@@ -6,6 +6,17 @@
   </div>
 <% end %>
 
+<% unless restricted_orgs.empty? %>
+  <article class="secret">
+    <p><strong>Can't see your organization's repos?</strong>
+      GitHub didn't let this app read your membership of
+      <%= restricted_orgs.map { |o| "<code>#{h o}</code>" }.join(', ') %>.
+      Open <a href="<%= h oauth_settings_url %>">this app's settings on GitHub</a>, find <em>Organization access</em>,
+      and click <strong>Grant</strong> (or <strong>Request</strong> if you aren't an owner) next to the organization,
+      then sign out and back in.</p>
+  </article>
+<% end %>
+
 <h2>Your repos</h2>
 <p class="muted">Registered repos owned by: <%= current_owners.map { |o| "<code>#{h o}</code>" }.join(', ') %></p>
 <% if repos.empty? %>

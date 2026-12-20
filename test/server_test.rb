@@ -17,11 +17,12 @@ require_relative '../server'
 # Stands in for GitHub: the OAuth `code` is "<login>:<comma-separated orgs>".
 class FakeOAuth
   def configured? = true
+  def client_id = "test-client-id"
   def authorize_url(state, _redirect) = "https://github.test/authorize?state=#{state}"
 
   def identify(code, _redirect, allowed_orgs)
-    login, orgs = code.split(':', 2)
-    [login, orgs.to_s.split(',') & allowed_orgs]
+    login, orgs, restricted = code.split(':', 3)
+    [login, orgs.to_s.split(',') & allowed_orgs, restricted.to_s.split(',')]
   end
 end
 
@@ -94,6 +95,22 @@ class ServerTest < Minitest::Test
     assert_equal 200, last_response.status
     get '/manage/repos/goodorg/site'
     assert_equal 200, last_response.status
+  end
+
+  def test_explains_when_an_org_has_not_approved_the_oauth_app
+    sign_in('alice', '') # allowed, but membership of goodorg couldn't be read
+    get '/auth/login'
+    state = Rack::Utils.parse_query(URI(last_response['Location']).query)['state']
+    get '/auth/callback', code: 'alice::goodorg', state: state
+    get '/manage'
+    assert_includes last_response.body, 'github.com/settings/connections/applications/'
+    assert_includes last_response.body, 'goodorg'
+  end
+
+  def test_no_oauth_hint_when_nothing_is_restricted
+    sign_in('bob', 'goodorg')
+    get '/manage'
+    refute_includes last_response.body, 'settings/connections/applications'
   end
 
   def test_posts_still_require_csrf_token

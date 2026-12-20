@@ -216,7 +216,7 @@ class PreviewServer < Sinatra::Base
     end
 
     begin
-      login, orgs = settings.oauth.identify(params[:code], "#{BASE_URL}/auth/callback", ALLOWED_ORGS)
+      login, orgs, restricted = settings.oauth.identify(params[:code], "#{BASE_URL}/auth/callback", ALLOWED_ORGS)
     rescue GitHubOAuth::Error, SystemCallError, Timeout::Error, SocketError => e
       logger.warn "OAuth failed: #{e.message}"
       halt 502, 'Could not sign in with GitHub. Please try again.'
@@ -224,6 +224,7 @@ class PreviewServer < Sinatra::Base
     session.clear
     session[:login] = login
     session[:orgs] = orgs
+    session[:restricted_orgs] = restricted
     if current_owners.empty?
       session.clear
       halt 403, erb(:forbidden, locals: { login: login })
@@ -244,7 +245,9 @@ class PreviewServer < Sinatra::Base
 
     erb :manage, locals: {
       repos: visible_repos,
-      new_secret: session.delete(:new_secret)
+      new_secret: session.delete(:new_secret),
+      restricted_orgs: session[:restricted_orgs] || [],
+      oauth_settings_url: "https://github.com/settings/connections/applications/#{settings.oauth.client_id}"
     }
   end
 

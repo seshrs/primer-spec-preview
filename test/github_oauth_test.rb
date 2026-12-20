@@ -32,15 +32,17 @@ class GitHubOAuthTest < Minitest::Test
   def test_403_org_is_skipped_with_a_warning_but_other_orgs_still_count
     log = StringIO.new
     client = oauth({ '/orgs/restricted' => http_error(403), '/orgs/open' => { 'state' => 'active' } }, log)
-    login, orgs = client.identify('code', 'http://cb', %w[restricted open])
+    login, orgs, restricted = client.identify('code', 'http://cb', %w[restricted open])
     assert_equal 'bob', login
     assert_equal %w[open], orgs
+    assert_equal %w[restricted], restricted
     assert_includes log.string, 'restricted'
   end
 
   def test_404_means_not_a_member
-    _, orgs = oauth({ '/orgs/open' => http_error(404) }).identify('c', 'u', %w[open])
+    _, orgs, restricted = oauth({ '/orgs/open' => http_error(404) }).identify('c', 'u', %w[open])
     assert_empty orgs
+    assert_empty restricted # a plain non-member isn't an app-access problem
   end
 
   def test_pending_membership_does_not_count

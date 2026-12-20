@@ -26,6 +26,8 @@ class GitHubOAuth
     @logger = logger
   end
 
+  attr_reader :client_id
+
   def configured?
     !@client_id.to_s.empty? && !@client_secret.to_s.empty?
   end
@@ -37,11 +39,15 @@ class GitHubOAuth
     "https://github.com/login/oauth/authorize?#{query}"
   end
 
-  # Returns the user's login and the subset of `orgs` they are active members of.
+  # Returns the user's login, the subset of `orgs` they are active members of,
+  # and the orgs whose membership couldn't be read because the org hasn't
+  # approved this OAuth app for the user.
   def identify(code, redirect_uri, orgs)
     token = exchange_code(code, redirect_uri)
     login = request(:get, 'https://api.github.com/user', token).fetch('login')
-    [login, orgs.select { |org| active_member?(token, org) }]
+    restricted = []
+    member_of = orgs.select { |org| active_member?(token, org, restricted) }
+    [login, member_of, restricted]
   end
 
   private
@@ -49,13 +55,14 @@ class GitHubOAuth
   # 404: not a member. 403: the org restricts third-party OAuth apps and has
   # not approved this one, so membership can't be read. Neither should block
   # sign-in (the user may still be allowed another way); anything else should.
-  def active_member?(token, org)
+  def active_member?(token, org, restricted)
     url = "https://api.github.com/user/memberships/orgs/#{URI.encode_www_form_component(org)}"
     request(:get, url, token)['state'] == 'active'
   rescue HTTPError => e
     raise unless [403, 404].include?(e.status)
 
     if e.status == 403
+      restricted << org
       @logger.warn "Could not check membership of #{org} (403): the org may need to approve this OAuth app"
     end
     false
