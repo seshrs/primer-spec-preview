@@ -12,15 +12,36 @@ require 'open3'
 require 'securerandom'
 require 'sinatra/base'
 require 'dotenv/load' # Manages environment variables
+require_relative 'lib/repo_store'
+require_relative 'lib/github_oauth'
 
 class PreviewServer < Sinatra::Base
   ROOT_DIR = File.realpath(__dir__)
-  PREVIEWS_DIR = File.join(ROOT_DIR, 'previews')
+  PREVIEWS_DIR = begin
+    dir = File.expand_path(ENV.fetch('PREVIEWS_DIR', File.join(ROOT_DIR, 'previews')))
+    FileUtils.mkdir_p(dir)
+    File.realpath(dir)
+  end
 
-  # Maps repo full names to the secret that must accompany every call to
-  # /upload-site-preview for that repo.
+  # Legacy: maps repo full names to a plaintext secret that must accompany
+  # every call to /upload-site-preview for that repo. New repos are registered
+  # through the /manage UI instead (see RepoStore).
   # {[repo: string]: string}
   UPLOAD_APP_SECRETS = JSON.parse(ENV.fetch('UPLOAD_APP_SECRETS', '{}')).freeze
+
+  # GitHub orgs whose members may register repos via the /manage UI.
+  ALLOWED_ORGS = ENV.fetch('ALLOWED_ORGS', 'eecs280staff,eecs370staff,eecs485staff')
+                    .split(',').map(&:strip).reject(&:empty?).freeze
+
+  # Individual GitHub users who may use the /manage UI regardless of org
+  # membership. They can register repos under their own account.
+  ALLOWED_USERS = ENV.fetch('ALLOWED_USERS', '')
+                     .split(',').map(&:strip).reject(&:empty?).freeze
+
+  # Public URL of this server; used for the OAuth callback and setup snippets.
+  BASE_URL = ENV.fetch('BASE_URL', 'https://preview.sesh.rs').chomp('/')
+
+  DATA_DIR = File.expand_path(ENV.fetch('DATA_DIR', File.join(ROOT_DIR, 'data')))
 
   # Matches `owner/repo` (and each `owner` or `repo` segment on its own).
   NAME_SEGMENT = /[A-Za-z0-9\-._]+/.freeze
@@ -31,6 +52,14 @@ class PreviewServer < Sinatra::Base
     set :bind, '0.0.0.0'
     set :logging, true
     # Only answer requests for our own hostnames (Sinatra 4.1+ host check).
+    enable :sessions
+    set :session_secret, ENV.fetch('SESSION_SECRET') { SecureRandom.hex(64) }
+    set :sessions, key: 'preview.session', httponly: true, same_site: :lax,
+                   secure: ENV.fetch('COOKIE_SECURE', production? ? 'true' : 'false') == 'true',
+                   expire_after: 12 * 60 * 60
+    set :repo_store, RepoStore.new(File.join(DATA_DIR, 'repos.json'))
+    set :oauth, GitHubOAuth.new(client_id: ENV['GITHUB_OAUTH_CLIENT_ID'],
+                                client_secret: ENV['GITHUB_OAUTH_CLIENT_SECRET'])
     set :host_authorization, {
       permitted_hosts: ENV.fetch('ALLOWED_HOSTS', 'sesh.rs,preview.sesh.rs').split(',').map(&:strip)
     }
@@ -59,7 +88,7 @@ class PreviewServer < Sinatra::Base
   before do
     pass unless request.get? || request.head?
     pass if request.referrer.nil?
-    pass if request.path_info.start_with?('/previews')
+    pass if request.path_info.start_with?('/previews', '/manage', '/auth')
 
     match = request.referrer.match(
       %r{\A(?:https://preview\.sesh\.rs)?/previews/(#{NAME_SEGMENT}/#{NAME_SEGMENT})/(\d+)(?:/|\z)}
@@ -116,9 +145,8 @@ class PreviewServer < Sinatra::Base
 
     logger.info "/upload-site-preview: called with #{repo.inspect}, #{pr_number.inspect}"
 
-    expected_secret = repo.is_a?(String) ? UPLOAD_APP_SECRETS[repo] : nil
-    unless expected_secret && app_secret.is_a?(String) && pr_number.is_a?(String) &&
-           Rack::Utils.secure_compare(expected_secret, app_secret)
+    unless repo.is_a?(String) && app_secret.is_a?(String) && pr_number.is_a?(String) &&
+           valid_upload_secret?(repo, app_secret)
       logger.info '  invalid request, returning 403'
       halt 403
     end
@@ -163,6 +191,186 @@ class PreviewServer < Sinatra::Base
     end
 
     200
+  end
+
+  # ---------------------------------------------------------------------------
+  # Self-service UI: GitHub-authenticated members of ALLOWED_ORGS can register
+  # repos (and get an upload secret), manage previews, and see setup steps.
+  # ---------------------------------------------------------------------------
+
+  get '/auth/login' do
+    halt 503, 'GitHub sign-in is not configured.' unless settings.oauth.configured?
+
+    session[:oauth_state] = SecureRandom.hex(16)
+    redirect settings.oauth.authorize_url(session[:oauth_state], "#{BASE_URL}/auth/callback")
+  end
+
+  get '/auth/callback' do
+    state = session.delete(:oauth_state)
+    unless state && params[:state].is_a?(String) && params[:code].is_a?(String) &&
+           Rack::Utils.secure_compare(state, params[:state])
+      halt 400, 'Invalid sign-in attempt. Please try again.'
+    end
+
+    begin
+      login, orgs = settings.oauth.identify(params[:code], "#{BASE_URL}/auth/callback", ALLOWED_ORGS)
+    rescue GitHubOAuth::Error, SystemCallError, Timeout::Error, SocketError => e
+      logger.warn "OAuth failed: #{e.message}"
+      halt 502, 'Could not sign in with GitHub. Please try again.'
+    end
+    # Owners (orgs, or the user's own account) whose repos this user may manage
+    owners = orgs.dup
+    owners << login if ALLOWED_USERS.any? { |u| u.casecmp?(login) }
+    halt 403, erb(:forbidden, locals: { login: login }) if owners.empty?
+
+    session.clear
+    session[:login] = login
+    session[:owners] = owners
+    session[:csrf] = SecureRandom.hex(32)
+    redirect '/manage'
+  end
+
+  post '/auth/logout' do
+    require_csrf!
+    session.clear
+    redirect '/manage'
+  end
+
+  get '/manage' do
+    return erb(:login) unless signed_in?
+
+    erb :manage, locals: {
+      repos: settings.repo_store.list(current_owners),
+      new_secret: session.delete(:new_secret)
+    }
+  end
+
+  post '/manage/repos' do
+    require_user!
+    repo = params[:repo].to_s.strip
+    halt 400, 'Enter a repo as owner/name.' unless valid_repo_name?(repo)
+    require_org_access!(repo)
+
+    begin
+      secret = settings.repo_store.register(repo, session[:login])
+    rescue RepoStore::AlreadyRegistered
+      halt 409, "#{repo} is already registered."
+    end
+    session[:new_secret] = { repo: repo, secret: secret }
+    redirect '/manage'
+  end
+
+  post '/manage/repos/rotate' do
+    require_user!
+    repo = params[:repo].to_s
+    halt 400 unless valid_repo_name?(repo)
+    require_org_access!(repo)
+
+    begin
+      secret = settings.repo_store.rotate(repo)
+    rescue RepoStore::NotRegistered
+      halt 404
+    end
+    session[:new_secret] = { repo: repo, secret: secret }
+    redirect '/manage'
+  end
+
+  post '/manage/repos/delete' do
+    require_user!
+    repo = params[:repo].to_s
+    halt 400 unless valid_repo_name?(repo)
+    require_org_access!(repo)
+
+    settings.repo_store.remove(repo)
+    redirect '/manage'
+  end
+
+  get '/manage/repos/:owner/:name' do
+    require_user!
+    repo = "#{params[:owner]}/#{params[:name]}"
+    halt 404 unless valid_repo_name?(repo)
+    require_org_access!(repo)
+    halt 404 unless settings.repo_store.registered?(repo) || UPLOAD_APP_SECRETS.key?(repo)
+
+    erb :repo, locals: { repo: repo, previews: list_previews(repo) }
+  end
+
+  post '/manage/previews/delete' do
+    require_user!
+    repo = params[:repo].to_s
+    pr = params[:pr].to_s
+    halt 400 unless valid_repo_name?(repo) && valid_pr_dir?(pr)
+    require_org_access!(repo)
+
+    FileUtils.rm_rf(File.join(PREVIEWS_DIR, repo, pr))
+    redirect "/manage/repos/#{repo}"
+  end
+
+  helpers do
+    def h(text)
+      Rack::Utils.escape_html(text.to_s)
+    end
+
+    def signed_in?
+      !session[:login].nil?
+    end
+
+    def current_owners
+      session[:owners] || []
+    end
+
+    def csrf_token
+      session[:csrf] ||= SecureRandom.hex(32)
+    end
+
+    def require_user!
+      halt 401, 'Please sign in.' unless signed_in?
+      require_csrf!
+    end
+
+    def require_csrf!
+      token = params[:csrf].to_s
+      return if !token.empty? && Rack::Utils.secure_compare(csrf_token, token)
+
+      halt 403, 'Invalid or missing CSRF token.'
+    end
+
+    def valid_repo_name?(repo)
+      repo.match?(REPO_NAME) && repo.split('/').none? { |part| part.start_with?('.') }
+    end
+
+    def valid_pr_dir?(name)
+      name.match?(/\A[0-9A-Za-z_\-][0-9A-Za-z._\-]*\z/)
+    end
+
+    # The signed-in user must be (or belong to) the owner of the repo.
+    def require_org_access!(repo)
+      owner = repo.split('/').first.downcase
+      return if current_owners.any? { |o| o.downcase == owner }
+
+      halt 403, "You are not allowed to manage repos under #{h(repo.split('/').first)}."
+    end
+
+    # Registered via the UI, or listed in the legacy UPLOAD_APP_SECRETS.
+    def valid_upload_secret?(repo, secret)
+      return true if settings.repo_store.verify(repo, secret)
+
+      legacy = UPLOAD_APP_SECRETS[repo]
+      !legacy.nil? && Rack::Utils.secure_compare(legacy, secret)
+    end
+
+    def list_previews(repo)
+      dir = File.join(PREVIEWS_DIR, repo)
+      return [] unless File.directory?(dir)
+
+      Dir.children(dir).select { |pr| valid_pr_dir?(pr) && File.directory?(File.join(dir, pr)) }
+         .map { |pr| [pr, File.mtime(File.join(dir, pr))] }
+         .sort_by { |_, mtime| -mtime.to_i }
+    end
+
+    def preview_url(repo, pr)
+      "#{BASE_URL}/previews/#{repo}/#{pr}/"
+    end
   end
 
   # Run this file directly with `ruby server.rb`, or with Rack via config.ru.

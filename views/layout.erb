@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Primer Spec Preview</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #d0d7de; }
+    code, pre { background: #f6f8fa; border-radius: 6px; font-size: 90%; }
+    code { padding: .1rem .3rem; } pre { padding: .8rem; overflow-x: auto; }
+    .secret { background: #fff8c5; border: 1px solid #d4a72c; padding: 1rem; border-radius: 6px; }
+    button, .button { font: inherit; padding: .3rem .8rem; cursor: pointer; }
+    form.inline { display: inline; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><a href="/manage" style="color:inherit;text-decoration:none">Primer Spec Preview</a></h1>
+    <% if signed_in? %>
+      <form method="post" action="/auth/logout" class="inline">
+        <input type="hidden" name="csrf" value="<%= h csrf_token %>">
+        <%= h session[:login] %> <button>Sign out</button>
+      </form>
+    <% end %>
+  </header>
+  <%= yield %>
+</body>
+</html>

@@ -7,4 +7,6 @@ previews/*
 !repos/.keep
 
 archive
+data/*
+!data/.keep
 .DS_Store

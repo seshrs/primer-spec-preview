@@ -14,7 +14,15 @@ Configuration (via environment variables or a `.env` file):
 
 | Variable | Description |
 | --- | --- |
-| `UPLOAD_APP_SECRETS` | JSON object mapping `owner/repo` to the secret that uploads for that repo must present. Repos not listed cannot upload. |
+| `ALLOWED_ORGS` | Comma-separated GitHub orgs whose members may use the self-service UI (default `eecs280staff,eecs370staff,eecs485staff`). |
+| `ALLOWED_USERS` | Comma-separated GitHub users who may use the UI regardless of org membership. They can register repos under their own account. |
+| `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` | Credentials of a GitHub **OAuth App** (not a GitHub App) used for "Sign in with GitHub". Its callback URL must be `<BASE_URL>/auth/callback`. |
+| `BASE_URL` | Public URL of the server (default `https://preview.sesh.rs`). |
+| `SESSION_SECRET` | Random string of 64+ characters for signing session cookies. Set it, or users are signed out on every restart. |
+| `COOKIE_SECURE` | Defaults to `true` when `APP_ENV=production`. Set to `false` to use the UI over plain HTTP. |
+| `DATA_DIR` | Where `repos.json` (registered repos and hashed upload secrets) lives (default `./data`). |
+| `PREVIEWS_DIR` | Where previews are stored (default `./previews`). |
+| `UPLOAD_APP_SECRETS` | Legacy: JSON object mapping `owner/repo` to a plaintext upload secret. Still honored; new repos should use the UI. |
 | `ALLOWED_HOSTS` | Comma-separated hostnames the server answers to (default `sesh.rs,preview.sesh.rs`). Set to include `localhost` for local development. |
 | `PORT` | Port to listen on (default `3000`). |
 
@@ -22,9 +30,14 @@ Configuration (via environment variables or a `.env` file):
 bundle exec ruby server.rb   # or: bundle exec rackup
 ```
 
+## Self-service UI
+
+Visit `/manage` and sign in with GitHub. Allowlisted users and members of allowlisted orgs can register `owner/repo` repos in orgs they belong to (or, for `ALLOWED_USERS`, their own account), receive an upload secret (shown once and stored hashed), rotate or remove it, and list or delete previews. The page also shows the CI setup steps. The OAuth app requests the `read:org` scope to check org membership.
+
 ## Endpoints
 
 - `POST /upload-site-preview` — multipart form with `repo`, `app_secret`, `pr_number`, and `site` (a `.tar.gz` of the built site). Replaces any existing preview for that PR.
+- `GET /manage` — self-service UI (see above).
 - `GET /previews/<owner>/<repo>/<pr_number>/...` — serves the preview.
 - Root-relative asset requests whose `Referer` is a preview are redirected into that preview.
 
@@ -38,4 +51,5 @@ bundle exec ruby server.rb   # or: bundle exec rackup
 - Previews are stored on disk under `previews/<owner>/<repo>/<pr_number>/`, and this directory must be writable by the server user. Uploads are staged in a hidden `previews/.staging-*` directory and then moved into place.
 - The referrer-based asset redirect is hardcoded to `https://preview.sesh.rs` (or a relative referrer) in `server.rb`. Update it if the domain changes.
 - Schedule `cleanup_expired_site_previews.sh` with cron, run from the repo root. It needs GNU `stat` and `date`, so it works on Linux but not macOS.
-- There are no automated tests. After changes, run the server locally, then check an upload (`curl -F repo=… -F app_secret=… -F pr_number=… -F site=@site.tar.gz`) and the `/previews/...` URLs.
+- Run tests with `bundle exec rake test`. GitHub is stubbed, so also try the real sign-in flow once after deploying.
+- Back up `data/repos.json`; it is the only record of registered repos.

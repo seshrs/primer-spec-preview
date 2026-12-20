@@ -3,14 +3,16 @@
 Standalone Sinatra server that stores and serves static site previews. It is the backend for [`seshrs/upload-to-primer-spec-preview`](https://github.com/seshrs/upload-to-primer-spec-preview). It is **not** a GitHub App (that integration was removed), so don't reintroduce webhooks, Octokit or JWT auth.
 
 ## Layout
-- `server.rb` — the whole app (`PreviewServer`). `config.ru` runs it.
+- `server.rb` — routes for uploads, preview serving and the `/manage` UI (`PreviewServer`). `config.ru` runs it.
+- `lib/repo_store.rb` — registered repos (JSON file, secrets stored as SHA-256). `lib/github_oauth.rb` — OAuth sign-in. `views/` — ERB templates.
+- `test/` — minitest + rack-test; GitHub is faked.
 - `previews/` — uploaded sites, gitignored. Never commit its contents.
 - `cleanup_expired_site_previews.sh`, `build_primer_spec_nightly.sh` — server-side ops scripts (Linux/GNU userland).
 
 ## Commands
 - Install: `bundle install` (Ruby 3.2+; `.ruby-version` pins 3.3).
 - Run: `UPLOAD_APP_SECRETS='{"owner/repo":"secret"}' bundle exec ruby server.rb` (port 3000, or `PORT`).
-- Syntax check: `ruby -c server.rb`. There is no test suite, so verify with curl against a local server.
+- Syntax check: `ruby -c server.rb`. Tests: `bundle exec rake test`.
 
 ## Rules when changing the code
 - **No shell interpolation of request data.** Use `File.realpath`, `Open3` or array-form commands. A past `realpath #{path}` call was a command injection.
@@ -18,4 +20,5 @@ Standalone Sinatra server that stores and serves static site previews. It is the
 - Any file served from `/previews/*` must resolve (via `File.realpath`) inside `PREVIEWS_DIR`.
 - Don't log `app_secret`. Compare secrets with `Rack::Utils.secure_compare`.
 - Uploads are extracted to a staging dir and then moved into place, so a failed upload never destroys an existing preview.
+- All state-changing `/manage` routes need `require_user!` (session + CSRF) and `require_org_access!`. Escape all output with `h`. Plaintext upload secrets must never be stored or logged.
 - Preserve query strings in redirects. Asset URLs rely on cache-busting params.

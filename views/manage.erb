@@ -1,0 +1,49 @@
+<% if new_secret %>
+  <div class="secret">
+    <p><strong>Upload secret for <code><%= h new_secret[:repo] %></code></strong> — copy it now, it will not be shown again.</p>
+    <pre><%= h new_secret[:secret] %></pre>
+    <p>Add it to the repo as the GitHub Actions secret <code>PREVIEW_APP_SECRET</code>, then use the workflow below.</p>
+  </div>
+<% end %>
+
+<h2>Your repos</h2>
+<p>Showing repos owned by: <%= current_owners.map { |o| "<code>#{h o}</code>" }.join(', ') %></p>
+<% if repos.empty? %>
+  <p>No repos registered yet.</p>
+<% else %>
+  <table>
+    <tr><th>Repo</th><th>Added by</th><th></th></tr>
+    <% repos.each do |repo, meta| %>
+      <tr>
+        <td><a href="/manage/repos/<%= h repo %>"><%= h repo %></a></td>
+        <td><%= h meta['created_by'] %></td>
+        <td>
+          <form method="post" action="/manage/repos/rotate" class="inline" onsubmit="return confirm('Rotating invalidates the current secret. Continue?')">
+            <input type="hidden" name="csrf" value="<%= h csrf_token %>"><input type="hidden" name="repo" value="<%= h repo %>">
+            <button>Rotate secret</button>
+          </form>
+          <form method="post" action="/manage/repos/delete" class="inline" onsubmit="return confirm('Remove <%= h repo %>? Uploads will stop working.')">
+            <input type="hidden" name="csrf" value="<%= h csrf_token %>"><input type="hidden" name="repo" value="<%= h repo %>">
+            <button>Remove</button>
+          </form>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% end %>
+
+<h2>Register a repo</h2>
+<form method="post" action="/manage/repos">
+  <input type="hidden" name="csrf" value="<%= h csrf_token %>">
+  <input name="repo" placeholder="<%= h "#{current_owners.first}/my-repo" %>" required pattern="[A-Za-z0-9._\-]+/[A-Za-z0-9._\-]+" size="36">
+  <button>Register</button>
+</form>
+
+<h2>Set up your workflow</h2>
+<p>After registering, store the secret as <code>PREVIEW_APP_SECRET</code> and upload your built site from CI using
+  <a href="https://github.com/seshrs/upload-to-primer-spec-preview">upload-to-primer-spec-preview</a>.
+  Previews are served at <code><%= h BASE_URL %>/previews/&lt;owner&gt;/&lt;repo&gt;/&lt;pr_number&gt;/</code>.
+  Or upload directly:</p>
+<pre>tar -czf _site.tar.gz -C _site .
+curl -fsS -F repo=OWNER/REPO -F pr_number=PR_NUMBER -F app_secret="$PREVIEW_APP_SECRET" \
+  -F site=@_site.tar.gz <%= h BASE_URL %>/upload-site-preview</pre>
