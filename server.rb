@@ -243,7 +243,7 @@ class PreviewServer < Sinatra::Base
     return erb(:login) unless signed_in?
 
     erb :manage, locals: {
-      repos: settings.repo_store.list(current_owners),
+      repos: visible_repos,
       new_secret: session.delete(:new_secret)
     }
   end
@@ -379,9 +379,11 @@ class PreviewServer < Sinatra::Base
       session[:csrf] ||= SecureRandom.hex(32)
     end
 
+    # Requires a signed-in user. State-changing requests must also carry the
+    # CSRF token (GET/HEAD are safe and are linked to without one).
     def require_user!
       halt 401, 'Please sign in.' unless signed_in?
-      require_csrf!
+      require_csrf! unless request.get? || request.head?
     end
 
     def require_csrf!
@@ -413,6 +415,19 @@ class PreviewServer < Sinatra::Base
 
       legacy = UPLOAD_APP_SECRETS[repo]
       !legacy.nil? && Rack::Utils.secure_compare(legacy, secret)
+    end
+
+    # Every allowlisted repo owned by an org (or account) the user belongs to:
+    # those registered in the UI plus ones configured via UPLOAD_APP_SECRETS.
+    def visible_repos
+      owners = current_owners.map(&:downcase)
+      registered = settings.repo_store.list(current_owners)
+      known = registered.map { |repo, _| repo.downcase }
+      legacy = UPLOAD_APP_SECRETS.keys
+                                 .select { |repo| owners.include?(repo.split('/').first.downcase) }
+                                 .reject { |repo| known.include?(repo.downcase) }
+                                 .map { |repo| [repo, { 'legacy' => true }] }
+      (registered + legacy).sort_by { |repo, _| repo.downcase }
     end
 
     def list_previews(repo)

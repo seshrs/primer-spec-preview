@@ -1,3 +1,4 @@
-<p>Register your repository to get PR site previews. Sign in with GitHub; access is limited to members of
-  <%= (ALLOWED_ORGS + ALLOWED_USERS).map { |o| "<code>#{h o}</code>" }.join(', ') %>.</p>
-<p><a class="button" href="/auth/login">Sign in with GitHub</a></p>
+<section class="hero">
+  <p class="lede">Sign in with GitHub to register your repository and manage your site previews.</p>
+  <form method="get" action="/auth/login"><button>Sign in with GitHub</button></form>
+</section>

@@ -4,31 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
   <title>Primer Spec Preview</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <style>
-    body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
-    table { border-collapse: collapse; width: 100%; }
-    th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #d0d7de; }
-    code, pre { background: #f6f8fa; border-radius: 6px; font-size: 90%; }
-    code { padding: .1rem .3rem; } pre { padding: .8rem; overflow-x: auto; }
-    .secret { background: #fff8c5; border: 1px solid #d4a72c; padding: 1rem; border-radius: 6px; }
-    button, .button { font: inherit; padding: .3rem .8rem; cursor: pointer; }
-    form.inline { display: inline; }
-    header { display: flex; justify-content: space-between; align-items: center; }
-  </style>
+  <link rel="stylesheet" href="/pico.min.css">
+  <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <header>
-    <h1><a href="/" style="color:inherit;text-decoration:none"><img src="/logo.svg" alt="" width="36" height="36" style="vertical-align:-8px"> Primer Spec Preview</a></h1>
-    <% if signed_in? %>
-      <nav><a href="/manage">Repos</a> · <a href="/manage/users">People</a></nav>
-      <form method="post" action="/auth/logout" class="inline">
-        <input type="hidden" name="csrf" value="<%= h csrf_token %>">
-        <%= h session[:login] %> <button>Sign out</button>
-      </form>
-    <% end %>
-  </header>
-  <%= yield %>
+  <div class="container">
+    <header class="site">
+      <h1><a href="/"><img src="/logo.svg" alt="" width="40" height="40">Primer Spec Preview</a></h1>
+      <% if signed_in? %>
+        <nav>
+          <a href="/manage">Repos</a>
+          <a href="/manage/users">People</a>
+          <form method="post" action="/auth/logout" class="inline">
+            <input type="hidden" name="csrf" value="<%= h csrf_token %>">
+            <span class="muted"><%= h session[:login] %></span>
+            <button class="secondary outline">Sign out</button>
+          </form>
+        </nav>
+      <% end %>
+    </header>
+    <main><%= yield %></main>
+  </div>
 </body>
 </html>

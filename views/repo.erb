@@ -1,9 +1,9 @@
-<p><a href="/manage">&larr; All repos</a></p>
-<h2><%= h repo %></h2>
+<nav aria-label="breadcrumb"><ul><li><a href="/manage">Repos</a></li><li><%= h repo %></li></ul></nav>
+<h2>Previews</h2>
 <% if previews.empty? %>
   <p>No previews uploaded.</p>
 <% else %>
-  <table>
+  <figure><table>
     <tr><th>PR</th><th>Last updated</th><th></th></tr>
     <% previews.each do |pr, mtime| %>
       <tr>
@@ -13,10 +13,10 @@
           <form method="post" action="/manage/previews/delete" class="inline" onsubmit="return confirm('Delete this preview?')">
             <input type="hidden" name="csrf" value="<%= h csrf_token %>">
             <input type="hidden" name="repo" value="<%= h repo %>"><input type="hidden" name="pr" value="<%= h pr %>">
-            <button>Delete</button>
+            <button class="secondary outline">Delete</button>
           </form>
         </td>
       </tr>
     <% end %>
-  </table>
+  </table></figure>
 <% end %>

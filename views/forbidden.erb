@@ -1,3 +1,8 @@
-<h2>Access denied</h2>
-<p><%= h login %> is not on the allowlist, nor a member of an allowed org (<%= h ALLOWED_ORGS.join(', ') %>).
-  If you are, make sure your membership is public or that you granted this app access to your org membership.</p>
+<article>
+  <header><strong>You don't have access yet</strong></header>
+  <p><strong><%= h login %></strong> is signed in with GitHub, but isn't allowed to use Primer Spec Preview.</p>
+  <p>To request access, email <a href="mailto:seshrs@umich.edu">seshrs@umich.edu</a> with your GitHub username.</p>
+  <p class="muted">If you're a member of a course staff organization, make sure your membership is public, or
+    that the organization has approved this app.</p>
+  <form method="get" action="/"><button class="secondary">Back to home</button></form>
+</article>

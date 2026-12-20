@@ -7,7 +7,7 @@ ENV['PREVIEWS_DIR'] = Dir.mktmpdir('preview-sites')
 ENV['ALLOWED_HOSTS'] = 'example.org'
 ENV['ALLOWED_ORGS'] = 'goodorg'
 ENV['ALLOWED_USERS'] = 'alice'
-ENV['UPLOAD_APP_SECRETS'] = '{"legacy/repo":"legacy-secret"}'
+ENV['UPLOAD_APP_SECRETS'] = '{"legacy/repo":"legacy-secret","goodorg/legacy":"old-secret","otherorg/hidden":"x"}'
 ENV['SESSION_SECRET'] = 'x' * 64
 
 require 'minitest/autorun'
@@ -58,6 +58,13 @@ class ServerTest < Minitest::Test
     get '/'
     assert_equal 200, last_response.status
     assert_includes last_response.body, 'Primer Spec Preview'
+    # Sign-in is a single-click button straight to GitHub, and the home page
+    # does not reveal who is allowlisted.
+    assert_includes last_response.body, '<form method="get" action="/auth/login"><button>Sign in with GitHub</button></form>'
+    refute_includes last_response.body, 'goodorg'
+    refute_includes last_response.body, 'alice'
+    get '/manage'
+    refute_includes last_response.body, 'goodorg'
     get '/logo.png'
     assert_equal 200, last_response.status
   end
@@ -74,6 +81,48 @@ class ServerTest < Minitest::Test
     state = Rack::Utils.parse_query(URI(last_response['Location']).query)['state']
     get '/auth/callback', code: 'mallory:badorg', state: state
     assert_equal 403, last_response.status
+    assert_includes last_response.body, 'seshrs@umich.edu'
+    refute_includes last_response.body, 'goodorg'
+    get '/manage'
+    assert_includes last_response.body, 'Sign in with GitHub' # not left signed in
+  end
+
+  def test_signed_in_get_pages_need_no_csrf_token
+    csrf = sign_in('bob', 'goodorg')
+    post '/manage/repos', repo: 'goodorg/site', csrf: csrf
+    get '/manage/users'
+    assert_equal 200, last_response.status
+    get '/manage/repos/goodorg/site'
+    assert_equal 200, last_response.status
+  end
+
+  def test_posts_still_require_csrf_token
+    sign_in('bob', 'goodorg')
+    post '/manage/users/invite', login: 'gina'
+    assert_equal 403, last_response.status
+    post '/manage/users/revoke', login: 'gina'
+    assert_equal 403, last_response.status
+    post '/manage/previews/delete', repo: 'goodorg/site', pr: '1'
+    assert_equal 403, last_response.status
+    post '/manage/repos/rotate', repo: 'goodorg/site'
+    assert_equal 403, last_response.status
+  end
+
+  def test_user_sees_all_allowlisted_repos_in_their_orgs
+    csrf = sign_in('bob', 'goodorg')
+    post '/manage/repos', repo: 'goodorg/site', csrf: csrf
+    get '/manage'
+    body = last_response.body
+    assert_includes body, 'goodorg/site'
+    assert_includes body, 'goodorg/legacy' # configured via UPLOAD_APP_SECRETS
+    refute_includes body, 'otherorg/hidden'
+    refute_includes body, 'legacy/repo'
+
+    # A teammate who registered nothing still sees the org's repos
+    clear_cookies
+    sign_in('carol', 'goodorg')
+    get '/manage'
+    assert_includes last_response.body, 'goodorg/site'
   end
 
   def test_bad_oauth_state_is_rejected

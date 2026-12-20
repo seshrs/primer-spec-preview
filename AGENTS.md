@@ -4,7 +4,7 @@ Standalone Sinatra server that stores and serves static site previews. It is the
 
 ## Layout
 - `server.rb` — routes for uploads, preview serving and the `/manage` UI (`PreviewServer`). `config.ru` runs it.
-- `lib/repo_store.rb` — registered repos (JSON file, secrets stored as SHA-256). `lib/user_store.rb` — invited users and the invite tree (admin/user roles). `lib/github_oauth.rb` — OAuth sign-in. `views/` — ERB templates.
+- `lib/repo_store.rb` — registered repos (JSON file, secrets stored as SHA-256). `lib/user_store.rb` — invited users and the invite tree (admin/user roles). `lib/github_oauth.rb` — OAuth sign-in. `views/` — ERB templates styled with vendored [Pico CSS](https://picocss.com) 2.1.1 (`public/pico.min.css`, MIT) plus `public/app.css`.
 - `test/` — minitest + rack-test; GitHub is faked.
 - `previews/` — uploaded sites, gitignored. Never commit its contents.
 - `cleanup_expired_site_previews.sh`, `build_primer_spec_nightly.sh` — server-side ops scripts (Linux/GNU userland).
@@ -20,5 +20,5 @@ Standalone Sinatra server that stores and serves static site previews. It is the
 - Any file served from `/previews/*` must resolve (via `File.realpath`) inside `PREVIEWS_DIR`.
 - Don't log `app_secret`. Compare secrets with `Rack::Utils.secure_compare`.
 - Uploads are extracted to a staging dir and then moved into place, so a failed upload never destroys an existing preview.
-- All state-changing `/manage` routes need `require_user!` (session + CSRF) and `require_org_access!`. Escape all output with `h`. Plaintext upload secrets must never be stored or logged.
+- `/manage` GET routes need only a signed-in user (`require_user!` skips CSRF for GET/HEAD). All state-changing routes need `require_user!` (session + CSRF) and `require_org_access!`. Escape all output with `h`. Plaintext upload secrets must never be stored or logged.
 - Preserve query strings in redirects. Asset URLs rely on cache-busting params.

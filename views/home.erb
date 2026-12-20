@@ -1,5 +1,12 @@
-<p style="font-size:1.15rem">Live previews of static sites (such as Jekyll sites) for pull requests, so reviewers can see a change
-  before it is merged. Built for the <a href="https://github.com/eecs485staff/primer-spec">Primer Spec</a> and EECS course staff sites.</p>
+<section class="hero">
+  <p class="lede">Live previews of static sites (such as Jekyll sites) for pull requests, so reviewers can see a change
+    before it is merged. Built for the <a href="https://github.com/eecs485staff/primer-spec">Primer Spec</a> and EECS course staff sites.</p>
+  <% if signed_in? %>
+    <form method="get" action="/manage"><button>Manage your repos</button></form>
+  <% else %>
+    <form method="get" action="/auth/login"><button>Sign in with GitHub</button></form>
+  <% end %>
+</section>
 
 <h2>How it works</h2>
 <ol>
@@ -10,13 +17,5 @@
     <code><%= h BASE_URL %>/previews/&lt;owner&gt;/&lt;repo&gt;/&lt;pr_number&gt;/</code>.</li>
 </ol>
 
-<p>
-  <% if signed_in? %>
-    <a class="button" href="/manage">Manage your repos</a>
-  <% else %>
-    <a class="button" href="/manage">Sign in with GitHub</a>
-  <% end %>
-</p>
-<p style="color:#59636e">Access is limited to members of
-  <%= ALLOWED_ORGS.map { |o| "<code>#{h o}</code>" }.join(', ') %> and invited users. Old previews are periodically deleted.
+<p class="muted">Old previews are periodically deleted.
   Source code: <a href="https://github.com/seshrs/primer-spec-preview">seshrs/primer-spec-preview</a>.</p>

@@ -1,0 +1,15 @@
+/* Small tweaks on top of Pico CSS */
+header.site { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding-block: 1rem; }
+header.site h1 { margin: 0; font-size: 1.5rem; }
+header.site h1 a { text-decoration: none; color: inherit; }
+header.site img { vertical-align: -.5rem; margin-right: .25rem; }
+header.site nav { display: flex; align-items: center; gap: 1rem; }
+header.site nav form { margin: 0; }
+form.inline { display: inline-block; margin: 0; }
+form.inline button, td button { margin: 0; padding: .25rem .75rem; width: auto; }
+.secret { border-left: .25rem solid var(--pico-primary); padding: 1rem 1.25rem; background: var(--pico-card-background-color); border-radius: var(--pico-border-radius); margin-bottom: 1.5rem; }
+.secret pre { user-select: all; }
+.lede { font-size: 1.2rem; }
+.hero { padding-block: 2rem; }
+.hero form button { width: auto; }
+.muted { color: var(--pico-muted-color); }
