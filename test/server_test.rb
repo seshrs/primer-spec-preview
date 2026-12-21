@@ -249,24 +249,6 @@ class ServerTest < Minitest::Test
     assert_equal 200, last_response.status
   end
 
-  def test_previews_are_sandboxed
-    csrf = sign_in('bob', 'goodorg')
-    post '/manage/repos', repo: 'goodorg/site', csrf: csrf
-    get '/manage'
-    secret = last_response.body[%r{<pre>([\w-]{40,})</pre>}, 1]
-    upload('goodorg/site', secret)
-    %w[/previews/goodorg/site/1/ /previews/goodorg/site/1/index.html].each do |path|
-      get path
-      assert_equal 200, last_response.status
-      csp = last_response['Content-Security-Policy']
-      assert_match(/\Asandbox /, csp)
-      assert_includes csp, 'allow-scripts'
-      refute_includes csp, 'allow-same-origin'
-    end
-    get '/manage'
-    assert_nil last_response['Content-Security-Policy'] # the UI itself is not sandboxed
-  end
-
   def test_preview_path_traversal_is_blocked
     get '/previews/..%2f..%2fserver.rb'
     assert_equal 404, last_response.status

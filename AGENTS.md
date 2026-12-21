@@ -21,5 +21,5 @@ Standalone Sinatra server that stores and serves static site previews. It is the
 - Don't log `app_secret`. Compare secrets with `Rack::Utils.secure_compare`.
 - Uploads are extracted to a staging dir and then moved into place, so a failed upload never destroys an existing preview.
 - `/manage` GET routes need only a signed-in user (`require_user!` skips CSRF for GET/HEAD). All state-changing routes need `require_user!` (session + CSRF) and `require_org_access!`. Escape all output with `h`. Plaintext upload secrets must never be stored or logged.
-- Never remove the CSP `sandbox` header (or add `allow-same-origin`) on `/previews/*`: previews are untrusted and share an origin with `/manage`.
+- Previews are untrusted and share an origin with `/manage`; this risk is accepted for now (see README, Known risks). Don't add cookie-dependent behavior to previews, and prefer fixing it by serving previews from a separate host.
 - Preserve query strings in redirects. Asset URLs rely on cache-busting params.

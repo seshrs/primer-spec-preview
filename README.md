@@ -40,7 +40,7 @@ Visit `/manage` and sign in with GitHub. Allowlisted users and members of allowl
 
 - `POST /upload-site-preview` — multipart form with `repo`, `app_secret`, `pr_number`, and `site` (a `.tar.gz` of the built site). Replaces any existing preview for that PR.
 - `GET /manage` — self-service UI (see above).
-- `GET /previews/<owner>/<repo>/<pr_number>/...` — serves the preview, sandboxed with a `Content-Security-Policy: sandbox` header (no `allow-same-origin`), because previews are untrusted and share an origin with `/manage`. Previews therefore can't use cookies or localStorage.
+- `GET /previews/<owner>/<repo>/<pr_number>/...` — serves the preview. Previews share an origin with `/manage` (see Known risks).
 - Root-relative asset requests whose `Referer` is a preview are redirected into that preview.
 
 ## Maintenance
@@ -55,3 +55,7 @@ Visit `/manage` and sign in with GitHub. Allowlisted users and members of allowl
 - Schedule `cleanup_expired_site_previews.sh` with cron, run from the repo root. It needs GNU `stat` and `date`, so it works on Linux but not macOS.
 - Run tests with `bundle exec rake test`. GitHub is stubbed, so also try the real sign-in flow once after deploying.
 - Back up `data/` (`repos.json` and `users.json`); it is the only record of registered repos and invited users.
+
+## Known risks
+
+Previews are untrusted PR content served from the same origin as `/manage`, so a malicious preview's scripts could act as a signed-in user who views it. We accept this for now because previews need localStorage (Primer Spec uses it for theme settings), which a CSP `sandbox` would block. The fix is to serve previews from a separate hostname (the session cookie is host-only, so it wouldn't be sent there).

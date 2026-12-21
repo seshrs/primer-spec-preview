@@ -45,10 +45,6 @@ class PreviewServer < Sinatra::Base
 
   DATA_DIR = File.expand_path(ENV.fetch('DATA_DIR', File.join(ROOT_DIR, 'data')))
 
-  # Applied to every file served under /previews/*.
-  PREVIEW_CSP = 'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox ' \
-                'allow-modals allow-downloads'
-
   # Matches `owner/repo` (and each `owner` or `repo` segment on its own).
   NAME_SEGMENT = /[A-Za-z0-9\-._]+/.freeze
   REPO_NAME = %r{\A#{NAME_SEGMENT}/#{NAME_SEGMENT}\z}.freeze
@@ -130,11 +126,6 @@ class PreviewServer < Sinatra::Base
 
     # Allow any website to embed files from the Preview directory
     headers 'Access-Control-Allow-Origin' => '*'
-    # Previews are untrusted PR content served from the same origin as the
-    # /manage UI. Sandboxing without `allow-same-origin` gives each preview an
-    # opaque origin, so its scripts can't read /manage or act as a signed-in
-    # user. (Side effect: cookies and localStorage are unavailable to previews.)
-    headers 'Content-Security-Policy' => PREVIEW_CSP
 
     return send_file(path) unless File.directory?(path)
 
