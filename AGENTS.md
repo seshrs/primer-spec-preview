@@ -10,7 +10,7 @@ Standalone Sinatra server that stores and serves static site previews. It is the
 - `cleanup_expired_site_previews.sh`, `build_primer_spec_nightly.sh` — server-side ops scripts (Linux/GNU userland).
 
 ## Commands
-- Install: `bundle install` (Ruby 3.2+; `.ruby-version` pins 3.3).
+- Install: `bundle install` (Ruby 3.4+; `.ruby-version` pins 4.0).
 - Run: `UPLOAD_APP_SECRETS='{"owner/repo":"secret"}' bundle exec ruby server.rb` (port 3000, or `PORT`).
 - Syntax check: `ruby -c server.rb`. Tests: `bundle exec rake test`.
 

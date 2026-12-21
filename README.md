@@ -4,7 +4,7 @@ A small Sinatra server that stores and serves static site previews (for example,
 
 ## Setup
 
-Requires Ruby 3.2+.
+Requires Ruby 3.4+ (developed on 4.0).
 
 ```sh
 bundle install

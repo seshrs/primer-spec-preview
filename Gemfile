@@ -2,9 +2,11 @@
 
 source 'https://rubygems.org'
 
-ruby '>= 3.2'
+ruby '>= 3.4'
 
 gem 'dotenv', '~> 3.1'
+gem 'liquid', '>= 4.0.4'
+gem 'logger', '!= 1.6.0'
 gem 'puma', '~> 7.0'
 gem 'rackup', '~> 2.2'
 gem 'sinatra', '~> 4.1'
